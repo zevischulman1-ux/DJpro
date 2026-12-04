@@ -53,7 +53,7 @@ background:radial-gradient(circle,#000 0 4%,var(--c) 5% 26%,transparent 27%),rep
 <button id="m2" class="on">Two decks</button><button id="m1">One deck</button><button id="ma">Auto mix</button>
 <select id="sw" aria-label="Auto mix switching"><option value="auto">Switch automatically</option><option value="man">I choose when</option></select>
 <button id="mn">Mix now</button><label class="g">Master <input id="mv" type="range" min="0" max="1" step="any" value=".9"></label>
-<button id="rec" style="--c:#ff3040">● Rec</button><button id="spb" style="background:#1db954;color:#000">Sign in to Spotify</button></header>
+<button id="rec" style="--c:#ff3040">● Rec</button><button id="cid">Change Client ID</button><button id="spb" style="background:#1db954;color:#000">Sign in to Spotify</button></header>
 <div id="wfs"></div><main id="main"><div id="cA"></div><div id="mix"><div class="strips"><div id="sA"></div><div id="sB"></div></div>
 <div class="row"><span class="g">A</span><input id="xf" type="range" min="0" max="1" step="any" value=".5" aria-label="Crossfader" style="flex:1"><span class="g">B</span></div>
 <canvas id="sc" width="300" height="40" style="width:100%;height:40px"></canvas></div><div id="cB"></div></main>
@@ -167,10 +167,10 @@ const sc=$$('sc').getContext('2d'),td=new Uint8Array(an.fftSize);
  an.getByteTimeDomainData(td);sc.clearRect(0,0,300,40);sc.strokeStyle='#e8e8f0';sc.beginPath();for(let i=0;i<300;i++){const y=td[i*3]/255*40;i?sc.lineTo(i,y):sc.moveTo(i,y)}sc.stroke();requestAnimationFrame(tick)})();
 
 /* Spotify (PKCE sign-in + Web Playback SDK) */
-const SP={id:localStorage.spCid||'',pl:null,dev:null},RU=location.origin+'/';
+const CLIENT_ID='9757dcd6a3644bcbaf16fcfd31b64008' /* paste your Spotify Client ID between the quotes */,SP={id:CLIENT_ID||localStorage.spCid||'',pl:null,dev:null},RU=location.origin+'/';
 const b64=b=>btoa(String.fromCharCode(...new Uint8Array(b))).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
 async function spLogin(){
- if(!SP.id){const c=prompt('Paste your Spotify Client ID.\nAdd this exact Redirect URI in your Spotify app settings:\n'+RU);if(!c)return;SP.id=localStorage.spCid=c.trim()}
+ const ok=x=>/^[0-9a-f]{32}$/i.test(x);if(!ok(SP.id)){const c=prompt('Paste your Spotify Client ID (32 letters and numbers, NOT the Client Secret).\nAdd this exact Redirect URI in your Spotify app settings:\n'+RU,SP.id);if(!c)return;if(!ok(c.trim())){alert('That is not a Client ID. It should be 32 letters and numbers.');return}SP.id=localStorage.spCid=c.trim()}
  const v=b64(crypto.getRandomValues(new Uint8Array(48)));localStorage.spV=v;const ch=b64(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(v)));
  location=`https://accounts.spotify.com/authorize?${new URLSearchParams({client_id:SP.id,response_type:'code',redirect_uri:RU,scope:'streaming user-read-email user-read-private user-read-playback-state user-modify-playback-state',code_challenge_method:'S256',code_challenge:ch})}`}
 async function tokReq(p){const r=await fetch('https://accounts.spotify.com/api/token',{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},body:new URLSearchParams({client_id:SP.id,...p})}),j=await r.json();
@@ -187,7 +187,7 @@ async function find(){const j=await sp('/search?type=track&limit=10&q='+encodeUR
  (j.tracks&&j.tracks.items||[]).forEach(t=>{const b=$('<button class="tr"><span></span><span></span><span></span><span></span></button>'),c=b.children;c[0].textContent=t.name;c[1].textContent=t.artists.map(a=>a.name).join(', ');c[2].textContent=t.album.name;c[3].textContent=fmt(t.duration_ms/1000);b.onclick=()=>playTrack(t.uri);r.append(b)});
  if(!r.querySelector('.tr')){const m=$('<div class="tr g"></div>');m.textContent=j.error?j.error.message:'No results';r.append(m)}}
 async function playTrack(u){if(SP.pl)SP.pl.activateElement();const r=await sp('/me/player/play'+(SP.dev?'?device_id='+SP.dev:''),{method:'PUT',body:JSON.stringify({uris:[u]})});if(r.error)$$('st').textContent=r.error.message}
-$$('pv').onclick=()=>SP.pl&&SP.pl.previousTrack();$$('nx').onclick=()=>SP.pl&&SP.pl.nextTrack();setInterval(()=>{const q=SP.s;if(q)$$('sbar').firstChild.style.width=Math.min(100,(q.p+(q.z?0:performance.now()-q.t))/q.d*100)+'%'},500);$$('spb').onclick=spLogin;$$('sb').onclick=find;$$('sq').onkeydown=e=>e.key=='Enter'&&find();$$('pp').onclick=()=>SP.pl&&SP.pl.togglePlay();$$('sv').oninput=e=>SP.pl&&SP.pl.setVolume(+e.target.value);
+$$('pv').onclick=()=>SP.pl&&SP.pl.previousTrack();$$('nx').onclick=()=>SP.pl&&SP.pl.nextTrack();setInterval(()=>{const q=SP.s;if(q)$$('sbar').firstChild.style.width=Math.min(100,(q.p+(q.z?0:performance.now()-q.t))/q.d*100)+'%'},500);$$('cid').hidden=!!CLIENT_ID;$$('spb').onclick=spLogin;$$('cid').onclick=()=>{localStorage.removeItem('spCid');SP.id='';spLogin()};$$('sb').onclick=find;$$('sq').onkeydown=e=>e.key=='Enter'&&find();$$('pp').onclick=()=>SP.pl&&SP.pl.togglePlay();$$('sv').oninput=e=>SP.pl&&SP.pl.setVolume(+e.target.value);
 (async()=>{const c=new URLSearchParams(location.search).get('code');if(c&&SP.id){history.replaceState({},'',RU);const j=await tokReq({grant_type:'authorization_code',code:c,redirect_uri:RU,code_verifier:localStorage.spV});if(!j.access_token)alert('Spotify sign-in failed: '+(j.error_description||j.error))}
  if(localStorage.spT)spStart()})();
 </script></body></html>
