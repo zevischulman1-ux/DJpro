@@ -190,4 +190,27 @@ async function playTrack(u){if(SP.pl)SP.pl.activateElement();const r=await sp('/
 $$('pv').onclick=()=>SP.pl&&SP.pl.previousTrack();$$('nx').onclick=()=>SP.pl&&SP.pl.nextTrack();setInterval(()=>{const q=SP.s;if(q)$$('sbar').firstChild.style.width=Math.min(100,(q.p+(q.z?0:performance.now()-q.t))/q.d*100)+'%'},500);$$('cid').hidden=!!CLIENT_ID;$$('spb').onclick=spLogin;$$('cid').onclick=()=>{localStorage.removeItem('spCid');SP.id='';spLogin()};$$('sb').onclick=find;$$('sq').onkeydown=e=>{if(e.key=='Enter')find()};$$('pp').onclick=()=>SP.pl&&SP.pl.togglePlay();function spVol(){if(SP.pl)SP.pl.setVolume(+$$('sv').value*(mode=='1'?1:{A:Math.cos(+xf.value*Math.PI/2),B:Math.sin(+xf.value*Math.PI/2)}[$$('sf').value]??1))}$$('sv').oninput=spVol;$$('sf').onchange=spVol;$$('sbar').onclick=ev=>{if(SP.pl&&SP.s)SP.pl.seek(ev.offsetX/$$('sbar').clientWidth*SP.s.d)};
 (async()=>{const c=new URLSearchParams(location.search).get('code');if(c&&SP.id){history.replaceState({},'',RU);const j=await tokReq({grant_type:'authorization_code',code:c,redirect_uri:RU,code_verifier:localStorage.spV});if(!j.access_token)alert('Spotify sign-in failed: '+(j.error_description||j.error))}
  if(localStorage.spT)spStart()})();
+/* Spotify card shown on the chosen deck side */
+const cd=$(`<section class="deck" style="--c:#1db954" hidden><div class="row"><b style="color:#1db954">SPOTIFY</b><span class="nm">Pick a song below</span></div>
+<div class="top"><img alt="" width="110" height="110" style="border-radius:8px;background:#1a1a26"><div class="ctl"><span class="tm">0:00 / 0:00</span>
+<div class="row"><button class="cue">Cue</button><button class="pl">Play</button><button class="bj" data-n="-4">\u25c24 beats</button><button class="bj" data-n="4">4 beats\u25b8</button></div>
+<div class="row"><span class="g">Loop</span><button class="li">In</button><button class="lo">Out</button>${[1,2,4,8].map(n=>`<button class="lb" data-n="${n}">${n}</button>`).join('')}<button class="lx">Exit</button></div></div></div>
+<div class="ov" style="height:14px"><div></div></div><div class="pads" title="Hot cues: click to set or jump, right-click to clear"></div>
+<div class="row"><span class="g">Track BPM</span><input type="number" min="40" max="220" value="120" aria-label="Spotify track BPM"><span class="g">Spotify can't change tempo or add effects</span></div></section>`);
+const cq=s=>cd.querySelector(s),SB={ls:0,le:0,loop:false,cues:[null,null,null,null]};
+const gpos=()=>{const q=SP.s;return q?q.p+(q.z?0:performance.now()-q.t):0},bms=()=>60000/(+cq('input[type=number]').value||120);
+const gseek=ms=>{if(SP.pl&&SP.s){ms=Math.max(0,Math.min(ms,SP.s.d-500));SP.pl.seek(ms);SP.s.p=ms;SP.s.t=performance.now()}};
+cq('.cue').onclick=()=>gseek(0);cq('.pl').onclick=()=>SP.pl&&SP.pl.togglePlay();
+cd.querySelectorAll('.bj').forEach(b=>b.onclick=()=>gseek(gpos()+b.dataset.n*bms()));
+cq('.li').onclick=()=>{SB.ls=gpos()};cq('.lo').onclick=()=>{SB.le=gpos();SB.loop=SB.le>SB.ls};cq('.lx').onclick=()=>{SB.loop=false};
+cd.querySelectorAll('.lb').forEach(b=>b.onclick=()=>{SB.ls=gpos();SB.le=SB.ls+b.dataset.n*bms();SB.loop=true});
+cq('.ov').onclick=ev=>SP.s&&gseek(ev.offsetX/ev.currentTarget.clientWidth*SP.s.d);
+cq('.pads').append(...['#ff3d81','#ffb020','#20d070','#7b61ff'].map((col,i)=>{const b=$(`<button class="pad" style="--pc:${col}" aria-label="Spotify hot cue ${i+1}">${i+1}</button>`);
+ b.onclick=()=>{if(SB.cues[i]==null){SB.cues[i]=gpos();b.classList.add('set')}else gseek(SB.cues[i])};b.oncontextmenu=ev=>{ev.preventDefault();SB.cues[i]=null;b.classList.remove('set')};return b}));
+cq('.top').append(sl('Vol',0,1,.8,v=>{$$('sv').value=v;spVol()},true));
+function place(){const v=$$('sf').value,t=$$('c'+v);cd.hidden=!v||!SP.s;if(t&&cd.parentNode!==t)t.prepend(cd)}
+$$('sf').addEventListener('change',place);
+setInterval(()=>{place();const q=SP.s;if(!q)return;const p=gpos();if(SB.loop&&!q.z&&p>=SB.le)gseek(SB.ls);
+ cq('.nm').textContent=$$('np').textContent;if($$('art').getAttribute('src'))cq('img').src=$$('art').src;
+ cq('.tm').textContent=fmt(p/1000)+' / '+fmt(q.d/1000);cq('.ov').firstChild.style.width=Math.min(100,p/q.d*100)+'%';cq('.pl').classList.toggle('on',!q.z);cq('.pl').textContent=q.z?'Play':'Pause'},150);
 </script></body></html>
