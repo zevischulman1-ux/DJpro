@@ -132,8 +132,8 @@ class Deck{
   this.lv*=.88;if(this.playing){this.an.getByteTimeDomainData(this.tb);let q=0;for(const v of this.tb)q+=((v-128)/128)**2;this.lv=Math.max(this.lv,Math.min(1,Math.sqrt(q/256)*3))}
   const u=this.vc.getContext('2d');u.clearRect(0,0,14,130);for(let i=0;i<14;i++){u.fillStyle=i<this.lv*14?(i<9?'#20d070':i<12?'#ffd020':'#ff3040'):'#1b1b26';u.fillRect(0,130-(i+1)*9.2,14,7.5)}
   if(!d)return;x.fillStyle=this.c;
-  const mx=this.mx||[1,1,1];for(let i=0;i<W;i+=3){const k=Math.floor((p+(i-W/2)/W*win)*40);if(k<0||k>=this.pk.length)continue;x.globalAlpha=i<W/2?.5:1;
-   [[this.bl[k]/mx[0],1,this.c],[this.bm[k]/mx[1],.6,'#dfe6ff'],[this.bh[k]/mx[2],.4,'#fff']].forEach(([a,z,col])=>{const v=Math.max(1,Math.min(1,a)*H*.48*z);x.fillStyle=col;x.fillRect(i,H/2-v,2,v*2)})}
+  const mx=this.mx||[1,1,1];const bw=W/win/40;for(let k=Math.max(0,Math.floor((p-win/2)*40));k<=Math.min(this.pk.length-1,Math.ceil((p+win/2)*40));k++){const i=(k/40-p)/win*W+W/2;x.globalAlpha=i<W/2?.5:1;
+   [[this.bl[k]/mx[0],1,this.c],[this.bm[k]/mx[1],.6,'#dfe6ff'],[this.bh[k]/mx[2],.4,'#fff']].forEach(([a,z,col])=>{const v=Math.max(1,Math.min(1,a)*H*.48*z);x.fillStyle=col;x.fillRect(i,H/2-v,Math.max(1,bw-1),v*2)})}
   if(this.grid!=null){const bl=60/this.base,k0=Math.ceil((p-win/2-this.grid)/bl),k1=Math.floor((p+win/2-this.grid)/bl);x.font='bold 12px system-ui';
    for(let k=k0;k<=k1;k++){const px=(this.grid+k*bl-p)/win*W+W/2,bar=k%4==0;x.globalAlpha=bar?.8:.3;x.fillStyle='#fff';x.fillRect(px,bar?0:H*.72,bar?2:1,bar?H:H*.28);if(bar&&k>=0){x.globalAlpha=1;x.fillText(k/4+1,px+4,12)}}}
   if(this.loop){x.globalAlpha=.25;x.fillStyle='#fff';const a=(this.ls-p)/win*W+W/2,b=(this.le-p)/win*W+W/2;x.fillRect(a,0,b-a,H)}
