@@ -49,7 +49,7 @@ background:radial-gradient(circle,#000 0 4%,var(--c) 5% 26%,transparent 27%),rep
 .th,.tr{display:grid;grid-template-columns:2fr 1.5fr 1.5fr 50px;gap:8px;padding:5px 8px}.th{color:var(--mu);font-size:11px;text-transform:uppercase}.tr span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 #art{border-radius:4px;background:#1a1a26}#sbar{margin-top:4px;border-radius:4px}#sbar div{background:#1db954}
 </style></head><body>
-<header><h1>DJ<b>PRO</b> <small style="font-size:10px;color:var(--mu);letter-spacing:0">build 3</small></h1>
+<header><h1>DJ<b>PRO</b> <small style="font-size:10px;color:var(--mu);letter-spacing:0">build 4</small></h1>
 <button id="n1">1 deck</button><button id="n2" class="on">2 decks</button><button id="n3">3 decks</button><button id="n4">4 decks</button><button id="ma">Auto mix</button>
 <select id="sw" aria-label="Auto mix switching"><option value="auto">Switch automatically</option><option value="man">I choose when</option></select>
 <select id="ts" aria-label="Transition style"><option value="smart">Smart transition</option><option value="bass">Bass swap</option><option value="echo">Echo out</option><option value="wash">Reverb wash</option><option value="cut">Quick cut</option></select><select id="tl" aria-label="Transition length"><option value="8">8 beats</option><option value="16" selected>16 beats</option><option value="32">32 beats</option></select><button id="mn">Mix now</button><label class="btn">Queue songs<input id="qf" type="file" accept="audio/*" multiple hidden></label><span id="ai" class="g"></span><label class="g">Master <input id="mv" type="range" min="0" max="1" step="any" value=".9"></label>
@@ -114,6 +114,7 @@ class Deck{
  filter(v){const f=this.flt;if(Math.abs(v)<.03){f.type='allpass';return}if(v<0){f.type='lowpass';f.frequency.value=200*Math.pow(100,1+v)}else{f.type='highpass';f.frequency.value=20*Math.pow(250,v)}f.Q.value=2}
  dur(){return this.buf?this.buf.duration:0}
  pos(){if(!this.playing)return this.off;let p=this.off+(AC.currentTime-this.t0)*this.rate;if(this.loop&&p>this.le)p=this.ls+(p-this.ls)%(this.le-this.ls);return Math.min(p,this.dur())}
+ dpos(){if(!this.playing){this.dp=this.off;return this.off}const a=this.pos(),n=performance.now();if(a!==this.la){this.la=a;this.ln=n}let p=a+(n-this.ln)/1000*this.rate-(AC.outputLatency||0)*this.rate;if(this.dp!==undefined&&p<this.dp&&this.dp-p<.03)p=this.dp;this.dp=Math.max(0,Math.min(p,this.dur()));return this.dp}
  anchor(){if(this.playing){this.off=this.pos();this.t0=AC.currentTime}}
  sl(){const s=this.src;if(s){s.loop=this.loop;s.loopStart=this.ls;s.loopEnd=this.le}}
  play(){if(!this.buf||this.playing)return;AC.resume();const s=AC.createBufferSource();s.buffer=this.buf;s.playbackRate.value=this.rate;s.connect(this.inp);this.src=s;this.sl();s.start(0,this.off);this.t0=AC.currentTime;this.playing=true;
@@ -122,20 +123,20 @@ class Deck{
  seek(t){const w=this.playing;this.stop();this.off=Math.max(0,Math.min(t,this.dur()-.01));if(w)this.play();else this.ui()}
  setRate(r){this.anchor();this.rate=r;if(this.src)this.src.playbackRate.value=r;this.up('Echo');this.up('Gate')}
  setLoop(ls,le,on){this.anchor();this.ls=ls;this.le=le;this.loop=on&&le>ls;this.sl()}
- async load(f){try{AC.resume();this.stop();const b=await AC.decodeAudioData(await f.arrayBuffer()),d=b.getChannelData(0),bs=Math.floor(b.sampleRate/40);
+ async load(f){try{AC.resume();this.stop();const b=await AC.decodeAudioData(await f.arrayBuffer()),d=b.getChannelData(0),bs=Math.floor(b.sampleRate/60);
   this.buf=b;this.off=0;this.loop=false;this.pk=[];this.bl=[];this.bm=[];this.bh=[];
   const a1=1-Math.exp(-2*Math.PI*200/b.sampleRate),a2=1-Math.exp(-2*Math.PI*2500/b.sampleRate);let l1=0,l2=0;
   for(let i=0;i*bs<d.length;i++){let m=0,lo=0,mi=0,hi=0;for(let j=i*bs,en=Math.min(d.length,(i+1)*bs);j<en;j++){const x=d[j];l1+=a1*(x-l1);l2+=a2*(x-l2);const lw=Math.abs(l1),md=Math.abs(l2-l1),hg=Math.abs(x-l2),ax=Math.abs(x);if(lw>lo)lo=lw;if(md>mi)mi=md;if(hg>hi)hi=hg;if(ax>m)m=ax}this.pk.push(m);this.bl.push(lo);this.bm.push(mi);this.bh.push(hi)}
   const mxf=a=>a.reduce((p,c)=>c>p?c:p,.001);this.mx=[mxf(this.bl),mxf(this.bm),mxf(this.bh)];
   let r={bpm:120,off:0};try{r=detect(b)}catch(e){}this.base=Math.round(r.bpm*10)/10;this.grid=r.off;this.onload&&this.onload();this.nm.textContent=f.name}
   catch(e){this.nm.textContent='Could not read that file. Try MP3, WAV, M4A or OGG.'}}
- draw(){if(this.playing)this.ang+=3.3*this.rate*(nd>2?2:1);this.pl.style.transform=`rotate(${this.ang}deg)`;
-  const x=this.cv.getContext('2d'),W=1280,H=70,d=this.dur(),p=this.pos(),win=this.win||8;
+ draw(){if(this.playing)this.ang+=3.3*this.rate;this.pl.style.transform=`rotate(${this.ang}deg)`;
+  const x=this.cv.getContext('2d'),W=1280,H=70,d=this.dur(),p=this.dpos(),win=this.win||8;
   this.lv*=.88;if(this.playing){this.an.getByteTimeDomainData(this.tb);let q=0;for(const v of this.tb)q+=((v-128)/128)**2;this.lv=Math.max(this.lv,Math.min(1,Math.sqrt(q/256)*3))}
   const u=this.vc.getContext('2d');u.clearRect(0,0,14,130);for(let i=0;i<14;i++){u.fillStyle=i<this.lv*14?(i<9?'#20d070':i<12?'#ffd020':'#ff3040'):'#1b1b26';u.fillRect(0,130-(i+1)*9.2,14,7.5)}
   if(!d)return;const kk=[p,win,this.ls,this.le,this.loop,this.grid,this.base,this.pk.length].join();if(!this.playing&&this.dk===kk)return;this.dk=kk;x.clearRect(0,0,W,H);x.fillStyle=this.c;
-  const mx=this.mx||[1,1,1];const bw=W/win/40;for(let k=Math.max(0,Math.floor((p-win/2)*40));k<=Math.min(this.pk.length-1,Math.ceil((p+win/2)*40));k++){const i=(k/40-p)/win*W+W/2;x.globalAlpha=i<W/2?.5:1;
-   const w2=Math.max(1,bw-1),cy=H/2;let v=Math.max(1,this.bl[k]/mx[0]*H*.48);x.fillStyle=this.c;x.fillRect(i,cy-v,w2,v*2);v=Math.max(1,this.bm[k]/mx[1]*H*.29);x.fillStyle='#dfe6ff';x.fillRect(i,cy-v,w2,v*2);v=Math.max(1,this.bh[k]/mx[2]*H*.19);x.fillStyle='#fff';x.fillRect(i,cy-v,w2,v*2)}
+  const mx=this.mx||[1,1,1];const bw=W/win/60;for(let k=Math.max(0,Math.floor((p-win/2)*60));k<=Math.min(this.pk.length-1,Math.ceil((p+win/2)*60));k++){const i=(k/60-p)/win*W+W/2;x.globalAlpha=i<W/2?.5:1;
+   const w2=Math.max(1,bw*.8),cy=H/2;let v=Math.max(1,this.bl[k]/mx[0]*H*.48);x.fillStyle=this.c;x.fillRect(i,cy-v,w2,v*2);v=Math.max(1,this.bm[k]/mx[1]*H*.29);x.fillStyle='#dfe6ff';x.fillRect(i,cy-v,w2,v*2);v=Math.max(1,this.bh[k]/mx[2]*H*.19);x.fillStyle='#fff';x.fillRect(i,cy-v,w2,v*2)}
   if(this.grid!=null){const bl=60/this.base,k0=Math.ceil((p-win/2-this.grid)/bl),k1=Math.floor((p+win/2-this.grid)/bl);x.font='bold 12px system-ui';
    for(let k=k0;k<=k1;k++){const px=(this.grid+k*bl-p)/win*W+W/2,bar=k%4==0;x.globalAlpha=bar?.8:.3;x.fillStyle='#fff';x.fillRect(px,bar?0:H*.72,bar?2:1,bar?H:H*.28);if(bar&&k>=0){x.globalAlpha=1;x.fillText(k/4+1,px+4,12)}}}
   if(this.loop){x.globalAlpha=.25;x.fillStyle='#fff';const a=(this.ls-p)/win*W+W/2,b=(this.le-p)/win*W+W/2;x.fillRect(a,0,b-a,H)}
@@ -208,7 +209,7 @@ const msd=AC.createMediaStreamDestination();pan.connect(msd);let mr,ch=[];
 $$('rec').onclick=()=>{const r=$$('rec');if(mr&&mr.state=='recording'){mr.stop();return}ch=[];mr=new MediaRecorder(msd.stream);mr.ondataavailable=e=>ch.push(e.data);
  mr.onstop=()=>{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob(ch,{type:'audio/webm'}));a.download='djpro-mix.webm';a.click();r.classList.remove('on');r.textContent='● Rec'};mr.start();r.classList.add('on');r.textContent='■ Stop'};
 const sc=$$('sc').getContext('2d'),td=new Uint8Array(an.fftSize);
-let fr=0;(function tick(){if(nd<3||(fr++&1))act().forEach(x=>x.draw());
+let fr=0;(function tick(){act().forEach(x=>x.draw());
  if(auto&&$$('sw').value=='auto'&&!mixing){const c=curD();if(c){const o=nextD(c);if(o&&c.dur()-c.pos()<$$('tl').value*60/(c.base*c.rate)+10)mixTo(o,c)}}
  an.getByteTimeDomainData(td);sc.clearRect(0,0,300,40);sc.strokeStyle='#e8e8f0';sc.beginPath();for(let i=0;i<300;i++){const y=td[i*3]/255*40;i?sc.lineTo(i,y):sc.moveTo(i,y)}sc.stroke();requestAnimationFrame(tick)})();
 
